@@ -71,6 +71,7 @@ export default async function RunSessionPage({
 
       <RunConsole
         slotId={slot.id}
+        session={{ date: slot.date, startTime: slot.startTime, endTime: slot.endTime }}
         rotation={slot.rotation}
         currentRound={slot.currentRound}
         roomCount={slot.roomCount}

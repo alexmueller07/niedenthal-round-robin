@@ -5,8 +5,10 @@
 // and surfaces "needs help" flags (raised by RAs or by participants) in real
 // time via a light poll.
 
-import { useEffect, useTransition } from "react";
+import { useCallback, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useAwake, usePoll } from "@/app/components/useAwake";
+import type { SessionWindow } from "@/lib/polling";
 import type { LiveStatus, Rotation } from "@/lib/types";
 import {
   advanceRoundAction,
@@ -26,6 +28,7 @@ interface RosterEntry {
 
 interface RunConsoleProps {
   slotId: string;
+  session: SessionWindow;
   rotation: Rotation | null;
   currentRound: number;
   roomCount: number;
@@ -44,6 +47,7 @@ const STATUS_ORDER: LiveStatus[] = ["waiting", "in_conversation", "at_survey", "
 
 export default function RunConsole({
   slotId,
+  session,
   rotation,
   currentRound,
   roomCount,
@@ -54,10 +58,8 @@ export default function RunConsole({
   const [pending, startTransition] = useTransition();
 
   // Light poll so a participant's help request (or another RA's change) shows up.
-  useEffect(() => {
-    const t = setInterval(() => router.refresh(), 5000);
-    return () => clearInterval(t);
-  }, [router]);
+  const refresh = useCallback(() => router.refresh(), [router]);
+  usePoll(refresh, useAwake(false, session), 5000);
 
   const name = (id: string) => nameById[id] ?? "—";
   const helpNeeded = roster.filter((r) => r.needsHelp);

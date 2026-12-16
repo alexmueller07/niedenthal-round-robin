@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireAdminPage } from "@/lib/admin-guard";
+import { StationsProvider } from "@/app/components/StationBoard";
 import StationHelpBanner from "@/app/components/StationHelpBanner";
 import { logoutAdmin } from "../actions";
 
@@ -61,8 +62,10 @@ export default async function AdminLayout({
           </nav>
         </div>
       </header>
-      <StationHelpBanner />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
+      <StationsProvider>
+        <StationHelpBanner />
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
+      </StationsProvider>
     </div>
   );
 }

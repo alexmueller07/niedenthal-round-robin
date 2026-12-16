@@ -6,13 +6,16 @@
 // the flag, which the station notices within a few seconds and clears its
 // "Researcher notified" notice.
 //
-// Same polling approach as ProgressBoard: 4 s, paused while the tab is hidden,
-// freshness measured against the server clock.
+// Same polling approach as ProgressBoard: 4 s while it matters, once a minute
+// when the tab is unattended, paused while hidden, freshness measured against
+// the server clock. StationsProvider polls once for the whole page; the board
+// and the help banner both read from it.
 
-import { useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { stationsActive } from "@/lib/polling";
 import type { StationRow } from "@/lib/stations";
+import { useAwake, usePoll } from "./useAwake";
 
-const POLL_MS = 4000;
 const QUIET_S = 180;
 const STALLED_S = 360;
 
@@ -31,12 +34,24 @@ function isDone(row: StationRow): boolean {
   return stage.includes("done") || stage.includes("complete");
 }
 
-export function useStations(): {
+type Stations = {
   data: Payload | null;
   /** Server clock minus this one, in ms, as of the last poll. */
   skew: number;
   refresh: () => Promise<void>;
-} {
+};
+
+const StationsContext = createContext<Stations>({
+  data: null,
+  skew: 0,
+  refresh: async () => {},
+});
+
+export function useStations(): Stations {
+  return useContext(StationsContext);
+}
+
+export function StationsProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<{ data: Payload | null; skew: number }>({
     data: null,
     skew: 0,
@@ -53,18 +68,15 @@ export function useStations(): {
     }
   }, []);
 
-  useEffect(() => {
-    const first = window.setTimeout(() => void refresh(), 0);
-    const poll = window.setInterval(() => {
-      if (!document.hidden) void refresh();
-    }, POLL_MS);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(poll);
-    };
-  }, [refresh]);
+  const { data, skew } = state;
+  const awake = useAwake(data !== null && stationsActive(data.stations, data.serverNow));
+  usePoll(refresh, awake);
 
-  return { data: state.data, skew: state.skew, refresh };
+  return (
+    <StationsContext.Provider value={{ data, skew, refresh }}>
+      {children}
+    </StationsContext.Provider>
+  );
 }
 
 export async function resolveHelp(key: string): Promise<boolean> {

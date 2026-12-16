@@ -10,9 +10,12 @@
 // Polling, not SSE: the signal stream is device-addressed WebRTC plumbing,
 // and a 4-second poll of one JSON endpoint is two orders of magnitude
 // cheaper than the camera path while feeling live. The poll pauses when
-// the tab is hidden.
+// the tab is hidden, and slows to once a minute when nobody is at the tab
+// and the session is not on.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAwake, usePoll } from "@/app/components/useAwake";
+import type { SessionWindow } from "@/lib/polling";
 
 type Row = {
   assignmentId: string;
@@ -31,7 +34,6 @@ type Payload = {
   roster: Row[];
 };
 
-const POLL_MS = 4000;
 const QUIET_S = 180; // no update this long, while unfinished -> amber
 const STALLED_S = 360; // -> red
 
@@ -50,9 +52,11 @@ function isDone(row: Row): boolean {
 
 export default function ProgressBoard({
   slotId,
+  session,
   initial,
 }: {
   slotId: string;
+  session: SessionWindow;
   initial: Payload;
 }) {
   const [data, setData] = useState<Payload>(initial);
@@ -77,14 +81,12 @@ export default function ProgressBoard({
     }
   }, [slotId]);
 
+  usePoll(refresh, useAwake(false, session));
+
   useEffect(() => {
-    const poll = window.setInterval(() => {
-      if (!document.hidden) void refresh();
-    }, POLL_MS);
     // Re-render every second so the "ago" labels count up between polls.
     const tick = window.setInterval(() => forceTick((n) => n + 1), 1000);
     return () => {
-      window.clearInterval(poll);
       window.clearInterval(tick);
     };
   }, [refresh]);

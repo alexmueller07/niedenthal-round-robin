@@ -94,6 +94,7 @@ export default async function ControlSessionPage({
       ppsUpdatedAt: a.ppsUpdatedAt,
     }));
 
+  const session = { date: slot.date, startTime: slot.startTime, endTime: slot.endTime };
   const helpCount = roster.filter((r) => r.needsHelp).length;
   const complete = captureComplete(slot.rotation, recordings);
 
@@ -156,6 +157,7 @@ export default async function ControlSessionPage({
 
       <ControlWall
         slotId={slot.id}
+        session={session}
         roomCount={slot.roomCount}
         currentRound={currentRound}
         totalRounds={totalRounds || 1}
@@ -168,6 +170,7 @@ export default async function ControlSessionPage({
 
       <ProgressBoard
         slotId={slot.id}
+        session={session}
         initial={{
           serverNow: new Date().toISOString(),
           currentRound,

@@ -9,6 +9,8 @@
 // needs to notice before a conversation starts.
 
 import { useEffect, useRef, useState } from "react";
+import { useAwake } from "@/app/components/useAwake";
+import type { SessionWindow } from "@/lib/polling";
 import { connectToCamera, SignalingClient, type RemoteDevice } from "@/lib/webrtc-client";
 
 interface CaptureCell {
@@ -62,6 +64,7 @@ function integrityNote(cell: CaptureCell): { text: string; className: string } |
 
 interface ControlWallProps {
   slotId: string;
+  session: SessionWindow;
   roomCount: number;
   currentRound: number;
   totalRounds: number;
@@ -81,6 +84,7 @@ const STATUS_STYLE: Record<CaptureCell["status"], { chip: string; label: string 
 
 export default function ControlWall({
   slotId,
+  session,
   roomCount,
   currentRound,
   totalRounds,
@@ -91,11 +95,16 @@ export default function ControlWall({
   const [cameras, setCameras] = useState<RemoteDevice[]>([]);
   const [streams, setStreams] = useState<Record<string, MediaStream>>({});
   const [connecting, setConnecting] = useState(true);
+  // The signal stream keeps a server function running the whole time it is
+  // open, so an unattended wall lets go of it outside session hours.
+  // Touching the page reconnects. A wall with live cameras never sleeps.
+  const awake = useAwake(cameras.length > 0, session);
 
   const signalingRef = useRef<SignalingClient | null>(null);
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
 
   useEffect(() => {
+    if (!awake) return;
     const signaling = new SignalingClient(slotId);
     signalingRef.current = signaling;
     // Bind the peer map for this effect run so cleanup tears down exactly the
@@ -149,8 +158,9 @@ export default function ControlWall({
       for (const pc of peers.values()) pc.close();
       peers.clear();
       signaling.close();
+      setConnecting(true);
     };
-  }, [slotId]);
+  }, [slotId, awake]);
 
   const cameraByRoom = new Map(
     cameras.filter((c) => c.roomIndex !== null).map((c) => [c.roomIndex as number, c])

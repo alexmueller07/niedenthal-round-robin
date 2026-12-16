@@ -72,10 +72,14 @@ export class SignalingClient {
     if (!response.ok) throw new Error(await response.text());
 
     const { deviceId } = (await response.json()) as { deviceId: string };
+    // Closed while registering: starting a heartbeat now would never stop.
+    if (this.closed) return deviceId;
     this.deviceId = deviceId;
     this.openStream();
 
     this.heartbeat = setInterval(() => {
+      // An open stream already stamps last_seen from the server side.
+      if (this.source?.readyState === EventSource.OPEN) return;
       void fetch("/api/control/devices", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
